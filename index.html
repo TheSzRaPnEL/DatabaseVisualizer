@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ── Toolbar ─────────────────────────────────────────────────────────────── -->
+<header id="toolbar">
+  <div class="tb-left">
+    <span class="logo">DB Visualizer</span>
+  </div>
+
+  <div class="tb-center">
+    <button id="btn-add-rel" class="tb-btn" title="Add a new relation between tables">
+      <svg viewBox="0 0 16 16"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Add Relation
+    </button>
+    <button id="btn-del" class="tb-btn danger" title="Delete selected relation (Del)" disabled>
+      <svg viewBox="0 0 16 16"><path d="M2 4h12M6 4V2h4v2M5 4v9a1 1 0 001 1h4a1 1 0 001-1V4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Delete
+    </button>
+    <div class="tb-sep"></div>
+    <button id="btn-undo" class="tb-btn" title="Undo (Ctrl+Z)" disabled>
+      <svg viewBox="0 0 16 16"><path d="M3 7.5A5 5 0 1 1 5 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><polyline points="3,3 3,8 8,8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      Undo
+    </button>
+    <button id="btn-redo" class="tb-btn" title="Redo (Ctrl+Y)" disabled>
+      <svg viewBox="0 0 16 16"><path d="M13 7.5A5 5 0 1 0 11 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><polyline points="13,3 13,8 8,8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      Redo
+    </button>
+    <div class="tb-sep"></div>
+    <button id="btn-discard" class="tb-btn" title="Discard unsaved changes" disabled>
+      <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Discard
+    </button>
+    <button id="btn-submit" class="tb-btn primary" title="Apply all changes to the database" disabled>
+      <svg viewBox="0 0 16 16"><path d="M2 8l4 4 8-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      Apply Changes
+    </button>
+  </div>
+
+  <div class="tb-right">
+    <button id="btn-fit" class="tb-btn icon-only" title="Fit all tables in view">
+      <svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="9.5" y="1.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="1.5" y="9.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="9.5" y="9.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+    </button>
+    <button id="btn-history" class="tb-btn icon-only" title="Toggle history panel">
+      <svg viewBox="0 0 16 16"><path d="M8 3v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- ── Main area ───────────────────────────────────────────────────────────── -->
+<div id="main">
+  <!-- SVG canvas -->
+  <div id="canvas-wrap">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Arrow markers for each relation type + selected state -->
+        <marker id="mk-1n"  markerWidth="10" markerHeight="8" refX="9"  refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#4caf88"/></marker>
+        <marker id="mk-11"  markerWidth="10" markerHeight="8" refX="9"  refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#5b9bd5"/></marker>
+        <marker id="mk-nn"  markerWidth="10" markerHeight="8" refX="9"  refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#e0a050"/></marker>
+        <marker id="mk-sel" markerWidth="10" markerHeight="8" refX="9"  refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#f5c842"/></marker>
+      </defs>
+      <g id="canvas-root">
+        <g id="rels-layer"></g>
+        <g id="tables-layer"></g>
+        <!-- Temporary relation line when adding -->
+        <line id="ghost-line" x1="0" y1="0" x2="0" y2="0"
+              stroke="#aaa" stroke-width="1.5" stroke-dasharray="6 4"
+              style="display:none;pointer-events:none"/>
+      </g>
+    </svg>
+
+    <!-- Mode overlay message -->
+    <div id="mode-banner" class="hidden">
+      <span id="mode-text"></span>
+      <button id="mode-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- History panel (right sidebar) -->
+  <aside id="history-panel" class="hidden">
+    <div class="panel-hdr">
+      <span>Action History</span>
+      <button id="btn-close-history" title="Close">&#x2715;</button>
+    </div>
+    <ul id="history-list"></ul>
+  </aside>
+</div>
+
+<!-- ── Status bar ─────────────────────────────────────────────────────────── -->
+<footer id="statusbar">
+  <span id="status-msg">Loading…</span>
+  <span id="changes-badge" class="hidden">Unsaved changes</span>
+</footer>
+
+<!-- ── Relation modal ─────────────────────────────────────────────────────── -->
+<div id="modal-bg" class="hidden" role="dialog" aria-modal="true">
+  <div id="modal">
+    <h2 id="modal-title">Add Relation</h2>
+    <form id="modal-form" autocomplete="off">
+      <div class="field-row">
+        <label>Source table</label>
+        <select id="f-src-table" required></select>
+      </div>
+      <div class="field-row">
+        <label>Source column</label>
+        <select id="f-src-col" required></select>
+      </div>
+      <div class="field-row">
+        <label>Target table</label>
+        <select id="f-tgt-table" required></select>
+      </div>
+      <div class="field-row">
+        <label>Target column</label>
+        <select id="f-tgt-col" required></select>
+      </div>
+      <div class="field-row">
+        <label>Type</label>
+        <select id="f-type">
+          <option value="one-to-one">One to One (1:1)</option>
+          <option value="one-to-many" selected>One to Many (1:N)</option>
+          <option value="many-to-many">Many to Many (N:N)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="modal-cancel">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

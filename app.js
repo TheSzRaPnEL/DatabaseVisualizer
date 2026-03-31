@@ -569,6 +569,7 @@ $('mode-cancel').addEventListener('click', exitAddRelMode);
 
 $('btn-submit').addEventListener('click', applyChanges);
 $('btn-discard').addEventListener('click', discardChanges);
+$('btn-export').addEventListener('click', () => { window.open('api/export.php', '_blank'); });
 
 $('btn-fit').addEventListener('click', fitView);
 $('btn-history').addEventListener('click', () => {
@@ -673,7 +674,14 @@ async function applyChanges() {
     S.saved = deepClone({ tables: S.tables, relations: S.relations });
     pushHistory('Applied changes to database');
     render();
-    setStatus('Changes applied successfully.');
+
+    if (data.schema_errors && data.schema_errors.length) {
+      setStatus('Metadata saved, but schema errors: ' + data.schema_errors.join('; '));
+    } else if (data.rebuilt_tables && data.rebuilt_tables.length) {
+      setStatus('Applied. Schema updated for: ' + data.rebuilt_tables.join(', ') + '.');
+    } else {
+      setStatus('Changes applied successfully.');
+    }
   } catch (err) {
     setStatus('Error: ' + err.message);
     console.error(err);
